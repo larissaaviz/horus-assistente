@@ -131,14 +131,7 @@ async def processar_dados(
         else:
             print("[AVISO] Audio vazio ou sem formato valido; seguindo apenas com imagem/contexto.")
 
-        if image_bytes and len(image_bytes) > 100 and image_bytes[:2] == b"\xff\xd8":
-            contents.append(
-                types.Part.from_bytes(
-                    data=image_bytes,
-                    mime_type="image/jpeg",
-                )
-            )
-        elif image_bytes and len(image_bytes) > 100:
+        if image_bytes and len(image_bytes) > 100:
             contents.append(
                 types.Part.from_bytes(
                     data=image_bytes,
@@ -152,7 +145,7 @@ async def processar_dados(
         )
 
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=contents,
         )
 
