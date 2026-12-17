@@ -3,3 +3,4 @@ uvicorn
 google-genai
 edge-tts
 python-multipart
+miniaudio
