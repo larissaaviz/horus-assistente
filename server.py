@@ -1,4 +1,3 @@
-import os
 import struct
 from fastapi import FastAPI, File, Response, UploadFile
 from fastapi.responses import JSONResponse
@@ -9,10 +8,7 @@ import miniaudio
 
 app = FastAPI()
 
-# Inicializa o cliente do Gemini
 client = genai.Client()
-
-# Armazena o último áudio PCM (16-bit signed mono 16000 Hz) gerado em /process
 LAST_PCM_BYTES: bytes = b""
 
 
@@ -43,7 +39,6 @@ def get_last_pcm_audio():
 
 
 def mp3_bytes_to_pcm16_mono_16k(mp3_bytes: bytes) -> bytes:
-    """Converte bytes MP3 para PCM 16-bit signed mono a 16000 Hz (raw)."""
     decoded = miniaudio.decode(
         mp3_bytes,
         output_format=miniaudio.SampleFormat.SIGNED16,
@@ -54,7 +49,6 @@ def mp3_bytes_to_pcm16_mono_16k(mp3_bytes: bytes) -> bytes:
 
 
 def raw_pcm16_to_wav_bytes(pcm_bytes: bytes, sample_rate: int = 16000, channels: int = 1) -> bytes:
-    """Embala PCM 16-bit signed raw em um cabeçalho WAV válido para o Gemini."""
     bits_per_sample = 16
     byte_rate = sample_rate * channels * (bits_per_sample // 8)
     block_align = channels * (bits_per_sample // 8)
@@ -68,7 +62,7 @@ def raw_pcm16_to_wav_bytes(pcm_bytes: bytes, sample_rate: int = 16000, channels:
         b"WAVE",
         b"fmt ",
         16,
-        1,  # PCM
+        1,
         channels,
         sample_rate,
         byte_rate,
@@ -81,26 +75,21 @@ def raw_pcm16_to_wav_bytes(pcm_bytes: bytes, sample_rate: int = 16000, channels:
 
 
 def guess_audio_part(audio_bytes: bytes, content_type: str | None) -> types.Part | None:
-    """Monta a parte de áudio com mime_type adequado ou converte PCM raw para WAV."""
     if not audio_bytes or len(audio_bytes) < 64:
         return None
 
-    # Se vier um arquivo WAV (RIFF....WAVE)
     if len(audio_bytes) >= 12 and audio_bytes[:4] == b"RIFF" and audio_bytes[8:12] == b"WAVE":
         return types.Part.from_bytes(data=audio_bytes, mime_type="audio/wav")
 
-    # Se vier MP3 (ID3 ou frame sync 0xFF 0xFB / 0xFF 0xF3 / 0xFF 0xF2)
     if audio_bytes[:3] == b"ID3" or (
         len(audio_bytes) >= 2 and audio_bytes[0] == 0xFF and (audio_bytes[1] & 0xE0) == 0xE0
     ):
         return types.Part.from_bytes(data=audio_bytes, mime_type="audio/mp3")
 
-    # Se vier formato 3GP/MP4 com box 'ftyp'
     if len(audio_bytes) >= 8 and audio_bytes[4:8] == b"ftyp":
         mime = content_type if (content_type and content_type.startswith("audio/")) else "audio/3gpp"
         return types.Part.from_bytes(data=audio_bytes, mime_type=mime)
 
-    # Se não tiver cabeçalho de container e tiver tamanho par, trata como PCM 16-bit 16kHz mono -> WAV
     if len(audio_bytes) % 2 == 0:
         wav_bytes = raw_pcm16_to_wav_bytes(audio_bytes, sample_rate=16000, channels=1)
         return types.Part.from_bytes(data=wav_bytes, mime_type="audio/wav")
