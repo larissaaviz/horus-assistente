@@ -11,6 +11,11 @@ app = FastAPI()
 client = genai.Client()
 
 
+@app.api_route("/", methods=["GET", "HEAD"])
+def home():
+    return {"status": "online"}
+
+
 def mp3_bytes_to_pcm16_mono_16k(mp3_bytes: bytes) -> bytes:
     """Converte bytes MP3 para PCM 16-bit signed mono a 16000 Hz (raw)."""
     decoded = miniaudio.decode(
